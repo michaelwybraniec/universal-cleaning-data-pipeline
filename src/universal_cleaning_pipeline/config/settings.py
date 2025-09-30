@@ -4,7 +4,8 @@ import os
 from functools import lru_cache
 from typing import Optional, List, Dict, Any
 
-from pydantic import BaseSettings, Field, validator
+from pydantic import Field, validator
+from pydantic_settings import BaseSettings
 
 
 class Settings(BaseSettings):
@@ -23,19 +24,19 @@ class Settings(BaseSettings):
     cors_origins: List[str] = Field(default=["*"], env="CORS_ORIGINS")
     
     # Security
-    secret_key: str = Field(env="SECRET_KEY")
+    secret_key: str = Field(default="dev-secret-key-change-in-production", env="SECRET_KEY")
     access_token_expire_minutes: int = Field(default=30, env="ACCESS_TOKEN_EXPIRE_MINUTES")
     refresh_token_expire_days: int = Field(default=7, env="REFRESH_TOKEN_EXPIRE_DAYS")
     
     # Database - PostgreSQL
     postgres_host: str = Field(default="localhost", env="POSTGRES_HOST")
     postgres_port: int = Field(default=5432, env="POSTGRES_PORT")
-    postgres_user: str = Field(env="POSTGRES_USER")
-    postgres_password: str = Field(env="POSTGRES_PASSWORD")
-    postgres_db: str = Field(env="POSTGRES_DB")
+    postgres_user: str = Field(default="user", env="POSTGRES_USER")
+    postgres_password: str = Field(default="password", env="POSTGRES_PASSWORD")
+    postgres_db: str = Field(default="pipeline_db", env="POSTGRES_DB")
     
     # Database - MongoDB
-    mongodb_url: str = Field(env="MONGODB_URL")
+    mongodb_url: str = Field(default="mongodb://localhost:27017", env="MONGODB_URL")
     mongodb_db: str = Field(default="pipeline_db", env="MONGODB_DB")
     
     # Database - Redis
@@ -79,12 +80,16 @@ class Settings(BaseSettings):
     rate_limit_requests: int = Field(default=1000, env="RATE_LIMIT_REQUESTS")
     rate_limit_window: int = Field(default=3600, env="RATE_LIMIT_WINDOW")  # seconds
     
-    @validator("cors_origins", pre=True)
+    @validator("cors_origins", pre=True, always=True)
     def parse_cors_origins(cls, v: Any) -> List[str]:
         """Parse CORS origins from string or list."""
+        if v is None:
+            return ["*"]
         if isinstance(v, str):
             return [origin.strip() for origin in v.split(",")]
-        return v
+        if isinstance(v, list):
+            return v
+        return ["*"]
     
     @validator("kafka_bootstrap_servers", pre=True)
     def parse_kafka_servers(cls, v: Any) -> List[str]:
@@ -96,8 +101,10 @@ class Settings(BaseSettings):
     @validator("secret_key")
     def validate_secret_key(cls, v: str) -> str:
         """Validate secret key is provided."""
-        if not v:
-            raise ValueError("SECRET_KEY must be provided")
+        if not v or v == "dev-secret-key-change-in-production":
+            import os
+            if os.getenv("ENVIRONMENT", "development") == "production":
+                raise ValueError("SECRET_KEY must be changed in production")
         return v
     
     @property
@@ -121,6 +128,8 @@ class Settings(BaseSettings):
         env_file = ".env"
         env_file_encoding = "utf-8"
         case_sensitive = False
+        # Don't try to parse env vars as JSON for list fields
+        env_parse_none_str = None
 
 
 @lru_cache()

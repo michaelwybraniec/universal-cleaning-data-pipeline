@@ -65,7 +65,7 @@ universal-cleaning-data-pipeline/
 
 ### Prerequisites
 - Python 3.8+
-- Docker and Docker Compose
+- Docker and Docker Compose (optional, for full deployment)
 - Git
 
 ### Installation
@@ -81,27 +81,80 @@ source venv/bin/activate  # On Windows: venv\Scripts\activate
 # Install dependencies
 pip install -r requirements.txt
 
+# Install the package in development mode
+pip install -e .
+
 # Run tests
 pytest tests/
-
-# Start the development server
-python src/main.py
 ```
 
-### Quick Start
+### Quick Start - Python Library
 ```python
-from universal_cleaning_pipeline import DataCleaningPipeline
+from universal_cleaning_pipeline import DataCleaningPipeline, QualityAssessor
+from universal_cleaning_pipeline.cleaning import MissingValueHandler
+import pandas as pd
 
-# Initialize pipeline
+# Load your data
+df = pd.read_csv("path/to/your/data.csv")
+
+# Assess data quality
+assessor = QualityAssessor()
+quality_report = assessor.assess_quality(df, "my_dataset")
+print(f"Overall Quality Score: {quality_report.overall_score:.3f}")
+
+# Handle missing values
+handler = MissingValueHandler()
+result = handler.process(df, {"strategy": "auto"})
+cleaned_df = result.data
+
+# Run the complete pipeline
 pipeline = DataCleaningPipeline()
-
-# Load and clean data
-cleaned_data = pipeline.clean_data("path/to/your/data.csv")
-
-# Get quality report
-quality_report = pipeline.get_quality_report()
-print(quality_report)
+cleaned_data = pipeline.clean_data(df)
 ```
+
+### Quick Start - REST API
+```bash
+# Start the API server (runs on port 7777 by default)
+uvicorn universal_cleaning_pipeline.api.main:app --host 0.0.0.0 --port 7777 --reload
+
+# Or use Python
+python -m uvicorn universal_cleaning_pipeline.api.main:app --port 7777 --reload
+```
+
+**API Endpoints:**
+- 📚 **Interactive Docs**: http://localhost:7777/docs
+- 📖 **ReDoc**: http://localhost:7777/redoc
+- ✅ **Health Check**: http://localhost:7777/api/v1/health
+
+**Example API Usage:**
+```bash
+# Check health
+curl http://localhost:7777/api/v1/health
+
+# Get sample data
+curl http://localhost:7777/api/v1/data/sample
+
+# Upload and analyze a CSV file
+curl -X POST http://localhost:7777/api/v1/data/upload \
+  -F "file=@your_data.csv"
+
+# Process data through cleaning pipeline
+curl -X POST http://localhost:7777/api/v1/pipeline/process \
+  -H "Content-Type: application/json" \
+  -d '{"data": [...], "operations": ["missing_values", "outliers", "duplicates"]}'
+```
+
+### Demo Script
+```bash
+# Run the comprehensive demo
+python demo.py
+```
+
+This will demonstrate:
+- Creating messy data with various quality issues
+- Quality assessment across 6 dimensions
+- Missing value analysis and handling
+- Before/after comparison with quality improvement metrics
 
 ## 📊 Features
 
@@ -120,6 +173,88 @@ print(quality_report)
 - 📈 **Scalability**: Horizontal and vertical scaling capabilities
 - 🛡️ **Security**: Encryption, access control, and compliance features
 - 📚 **Documentation**: Comprehensive API documentation and tutorials
+- 🌐 **REST API**: FastAPI-based API with automatic OpenAPI documentation
+
+## 🌐 REST API
+
+The pipeline includes a production-ready REST API built with FastAPI.
+
+### API Features
+- ✅ Interactive API documentation (Swagger UI)
+- ✅ Alternative documentation (ReDoc)
+- ✅ Automatic request/response validation
+- ✅ CORS support for cross-origin requests
+- ✅ Rate limiting and security middleware
+- ✅ Health check endpoints
+- ✅ File upload support for CSV data
+
+### API Endpoints
+
+#### Health & Status
+- `GET /` - Root endpoint with API information
+- `GET /api/v1/health` - Health check with timestamp and version
+
+#### Data Operations
+- `POST /api/v1/data/upload` - Upload CSV file for analysis
+- `GET /api/v1/data/sample` - Get sample data for testing
+
+#### Pipeline Operations
+- `POST /api/v1/pipeline/process` - Process data through cleaning pipeline
+- `GET /api/v1/pipeline/operations` - List available cleaning operations
+
+#### Quality Assessment
+- `POST /api/v1/quality/assess` - Assess data quality
+- `GET /api/v1/quality/dimensions` - Get quality assessment dimensions
+
+### Starting the API
+
+**Development Mode:**
+```bash
+uvicorn universal_cleaning_pipeline.api.main:app --port 7777 --reload
+```
+
+**Production Mode:**
+```bash
+uvicorn universal_cleaning_pipeline.api.main:app --host 0.0.0.0 --port 7777 --workers 4
+```
+
+**Using Docker:**
+```bash
+docker-compose up api
+```
+
+### API Configuration
+
+Configure the API using environment variables or a `.env` file:
+
+```bash
+# API Configuration
+API_HOST=0.0.0.0
+API_PORT=7777
+DEBUG=true
+LOG_LEVEL=INFO
+
+# CORS Origins (comma-separated)
+CORS_ORIGINS=http://localhost:3000,http://localhost:8000
+
+# Security
+SECRET_KEY=your-secret-key-here
+
+# Processing Limits
+MAX_WORKERS=4
+CHUNK_SIZE=10000
+MAX_FILE_SIZE_MB=100
+
+# Database (optional for advanced features)
+POSTGRES_HOST=localhost
+POSTGRES_PORT=5432
+POSTGRES_USER=user
+POSTGRES_PASSWORD=password
+POSTGRES_DB=pipeline_db
+
+MONGODB_URL=mongodb://localhost:27017
+REDIS_URL=redis://localhost:6379
+```
 
 ## 🎯 Success Criteria
 
